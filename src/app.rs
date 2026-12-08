@@ -23,6 +23,7 @@ pub struct OctoxApp {
     selected_idx: usize,
     visible: bool,
     focus_input: bool,
+    has_gained_focus: bool,
     menu_ids: TrayMenuIds,
     hotkey_id: u32,
 }
@@ -41,6 +42,7 @@ impl OctoxApp {
             selected_idx: 0,
             visible: false,
             focus_input: false,
+            has_gained_focus: false,
             menu_ids,
             hotkey_id,
         }
@@ -49,6 +51,7 @@ impl OctoxApp {
     fn show_palette(&mut self, ctx: &egui::Context) {
         self.visible = true;
         self.focus_input = true;
+        self.has_gained_focus = false;
         self.input.clear();
         self.selected_idx = 0;
 
@@ -111,6 +114,14 @@ impl eframe::App for OctoxApp {
         ctx.request_repaint_after(Duration::from_millis(50));
 
         if !self.visible {
+            return;
+        }
+
+        let focused = ctx.input(|i| i.viewport().focused);
+        if focused == Some(true) {
+            self.has_gained_focus = true;
+        } else if self.has_gained_focus && focused == Some(false) {
+            self.hide_palette(ctx);
             return;
         }
 
