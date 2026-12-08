@@ -8,6 +8,8 @@
 
 `octox` lives in your system tray and summons a fast, borderless launcher on a global hotkey—letting you search, parameterize, and run local shell scripts without leaving your keyboard.
 
+![octox](docs/screenshot.png)
+
 ---
 
 ## Features
