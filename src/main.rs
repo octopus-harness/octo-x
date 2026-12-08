@@ -1,5 +1,6 @@
 mod app;
 mod config;
+mod focus;
 mod input;
 mod runner;
 mod script;

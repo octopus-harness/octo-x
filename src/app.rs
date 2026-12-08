@@ -26,6 +26,7 @@ pub struct OctoxApp {
     has_gained_focus: bool,
     menu_ids: TrayMenuIds,
     hotkey_id: u32,
+    focus_restorer: crate::focus::FocusRestorer,
 }
 
 impl OctoxApp {
@@ -45,10 +46,12 @@ impl OctoxApp {
             has_gained_focus: false,
             menu_ids,
             hotkey_id,
+            focus_restorer: crate::focus::FocusRestorer::default(),
         }
     }
 
     fn show_palette(&mut self, ctx: &egui::Context) {
+        self.focus_restorer.capture();
         self.visible = true;
         self.focus_input = true;
         self.has_gained_focus = false;
@@ -70,14 +73,19 @@ impl OctoxApp {
         ctx.request_repaint();
     }
 
-    fn hide_palette(&mut self, ctx: &egui::Context) {
+    fn hide_palette(&mut self, ctx: &egui::Context, restore_focus: bool) {
         self.visible = false;
         ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+        if restore_focus {
+            self.focus_restorer.restore();
+        } else {
+            self.focus_restorer.clear();
+        }
     }
 
     fn toggle_palette(&mut self, ctx: &egui::Context) {
         if self.visible {
-            self.hide_palette(ctx);
+            self.hide_palette(ctx, true);
         } else {
             self.show_palette(ctx);
         }
@@ -122,13 +130,13 @@ impl eframe::App for OctoxApp {
         if focused == Some(true) {
             self.has_gained_focus = true;
         } else if self.has_gained_focus && focused == Some(false) {
-            self.hide_palette(ctx);
+            self.hide_palette(ctx, false);
             return;
         }
 
         // Hide on Escape.
         if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
-            self.hide_palette(ctx);
+            self.hide_palette(ctx, true);
             return;
         }
 
@@ -162,7 +170,7 @@ impl eframe::App for OctoxApp {
                 let script = sel.clone();
                 let args = parsed.args.clone();
                 let shell = self.config.default_shell.clone();
-                self.hide_palette(ctx);
+                self.hide_palette(ctx, true);
                 run_script_background(script, args, shell);
                 return;
             }
@@ -272,7 +280,7 @@ impl eframe::App for OctoxApp {
         if let Some(chosen) = clicked_script {
             let args = parsed.args;
             let shell = self.config.default_shell.clone();
-            self.hide_palette(ctx);
+            self.hide_palette(ctx, true);
             run_script_background(chosen, args, shell);
         }
     }

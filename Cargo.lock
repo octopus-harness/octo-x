@@ -2701,6 +2701,8 @@ dependencies = [
  "eframe",
  "global-hotkey",
  "notify-rust",
+ "objc2 0.5.3",
+ "objc2-app-kit 0.2.2",
  "serde",
  "serde_json",
  "shell-words",
