@@ -4,7 +4,6 @@ use crate::script::ScriptEntry;
 pub struct ParsedInput<'a> {
     pub matches: Vec<&'a ScriptEntry>,
     pub args: Vec<String>,
-    pub is_slot_mode: bool,
 }
 
 /// Parses the single command bar input into matching scripts and trailing arguments.
@@ -19,7 +18,6 @@ pub fn parse_input<'a>(input: &str, scripts: &'a [ScriptEntry]) -> ParsedInput<'
         return ParsedInput {
             matches: scripts.iter().collect(),
             args: Vec::new(),
-            is_slot_mode: false,
         };
     }
 
@@ -35,7 +33,6 @@ pub fn parse_input<'a>(input: &str, scripts: &'a [ScriptEntry]) -> ParsedInput<'
             return ParsedInput {
                 matches,
                 args,
-                is_slot_mode: true,
             };
         }
     }
@@ -54,7 +51,6 @@ pub fn parse_input<'a>(input: &str, scripts: &'a [ScriptEntry]) -> ParsedInput<'
     ParsedInput {
         matches: scored.into_iter().map(|(_, s)| s).collect(),
         args,
-        is_slot_mode: false,
     }
 }
 
@@ -169,7 +165,6 @@ mod tests {
     fn test_numeric_slot_with_args() {
         let scripts = sample_scripts();
         let parsed = parse_input("1 staging \"dry run\"", &scripts);
-        assert!(parsed.is_slot_mode);
         assert_eq!(parsed.matches.len(), 1);
         assert_eq!(parsed.matches[0].name, "deploy");
         assert_eq!(parsed.args, vec!["staging", "dry run"]);
@@ -179,7 +174,6 @@ mod tests {
     fn test_name_lookup_with_args() {
         let scripts = sample_scripts();
         let parsed = parse_input("hel world", &scripts);
-        assert!(!parsed.is_slot_mode);
         assert_eq!(parsed.matches.len(), 1);
         assert_eq!(parsed.matches[0].name, "hello");
         assert_eq!(parsed.args, vec!["world"]);
