@@ -10,9 +10,10 @@ use app::{OctoxApp, TrayMenuIds};
 use config::Config;
 use eframe::egui;
 use global_hotkey::hotkey::{Code, HotKey, Modifiers};
-use global_hotkey::GlobalHotKeyManager;
+use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager};
 use script::load_or_init_scripts;
-use tray_icon::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
+use std::sync::mpsc;
+use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tray_icon::{Icon, TrayIconBuilder};
 
 fn main() -> eframe::Result<()> {
@@ -91,12 +92,29 @@ fn main() -> eframe::Result<()> {
         Box::new(move |cc| {
             cc.egui_ctx
                 .send_viewport_cmd(egui::ViewportCommand::Visible(false));
+
+            let (hotkey_tx, hotkey_rx) = mpsc::channel();
+            let hotkey_ctx = cc.egui_ctx.clone();
+            GlobalHotKeyEvent::set_event_handler(Some(move |event| {
+                let _ = hotkey_tx.send(event);
+                hotkey_ctx.request_repaint();
+            }));
+
+            let (menu_tx, menu_rx) = mpsc::channel();
+            let menu_ctx = cc.egui_ctx.clone();
+            MenuEvent::set_event_handler(Some(move |event| {
+                let _ = menu_tx.send(event);
+                menu_ctx.request_repaint();
+            }));
+
             Ok(Box::new(OctoxApp::new(
                 config,
                 scripts,
                 menu_ids,
                 item_autostart,
                 hotkey.id(),
+                hotkey_rx,
+                menu_rx,
             )))
         }),
     )
