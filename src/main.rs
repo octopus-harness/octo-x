@@ -55,6 +55,7 @@ fn main() -> eframe::Result<()> {
         .with_menu(Box::new(tray_menu))
         .with_tooltip("octox")
         .with_icon(icon)
+        .with_icon_as_template(true)
         .build()
         .expect("Failed to create tray icon");
 
