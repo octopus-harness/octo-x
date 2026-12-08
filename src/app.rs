@@ -6,13 +6,14 @@ use eframe::egui;
 use global_hotkey::GlobalHotKeyEvent;
 use std::process::Command;
 use std::time::Duration;
-use tray_icon::menu::{MenuEvent, MenuId};
+use tray_icon::menu::{CheckMenuItem, MenuEvent, MenuId};
 
 pub struct TrayMenuIds {
     pub open: MenuId,
     pub reload: MenuId,
     pub open_scripts_dir: MenuId,
     pub open_config_dir: MenuId,
+    pub autostart: MenuId,
     pub quit: MenuId,
 }
 
@@ -25,6 +26,7 @@ pub struct OctoxApp {
     focus_input: bool,
     has_gained_focus: bool,
     menu_ids: TrayMenuIds,
+    autostart_item: CheckMenuItem,
     hotkey_id: u32,
     focus_restorer: crate::focus::FocusRestorer,
 }
@@ -34,6 +36,7 @@ impl OctoxApp {
         config: Config,
         scripts: Vec<ScriptEntry>,
         menu_ids: TrayMenuIds,
+        autostart_item: CheckMenuItem,
         hotkey_id: u32,
     ) -> Self {
         Self {
@@ -45,6 +48,7 @@ impl OctoxApp {
             focus_input: false,
             has_gained_focus: false,
             menu_ids,
+            autostart_item,
             hotkey_id,
             focus_restorer: crate::focus::FocusRestorer::default(),
         }
@@ -108,6 +112,12 @@ impl OctoxApp {
                 open_in_file_manager(&self.config.scripts_dir_path());
             } else if event.id == self.menu_ids.open_config_dir {
                 open_in_file_manager(&Config::config_dir());
+            } else if event.id == self.menu_ids.autostart {
+                let target_state = self.autostart_item.is_checked();
+                if let Err(e) = crate::autostart::set_enabled(target_state) {
+                    eprintln!("Failed to update Launch at Login: {e}");
+                    self.autostart_item.set_checked(!target_state);
+                }
             } else if event.id == self.menu_ids.quit {
                 std::process::exit(0);
             }
