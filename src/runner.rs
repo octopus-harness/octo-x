@@ -2,6 +2,7 @@ use crate::script::ScriptEntry;
 #[cfg(not(target_os = "macos"))]
 use notify_rust::Notification;
 use std::process::Command;
+use std::sync::OnceLock;
 
 /// Runs a script silently in a background thread and sends a desktop notification on completion.
 pub fn run_script_background(script: ScriptEntry, args: Vec<String>, default_shell: String) {
@@ -10,7 +11,10 @@ pub fn run_script_background(script: ScriptEntry, args: Vec<String>, default_she
 
         let (program, cmd_args) = build_command(&script.language, &default_shell, &rendered_body, &args);
 
-        let output = Command::new(&program).args(&cmd_args).output();
+        let output = Command::new(&program)
+            .args(&cmd_args)
+            .env("PATH", resolved_path())
+            .output();
 
         match output {
             Ok(out) => {
@@ -109,5 +113,69 @@ fn send_notification(summary: &str, body: &str) {
         if let Err(e) = Notification::new().summary(summary).body(body).show() {
             eprintln!("Notification error ({summary}): {e}");
         }
+    }
+}
+
+/// Returns the user's login shell PATH augmented with common user/Homebrew directories.
+fn resolved_path() -> &'static str {
+    static PATH_CACHE: OnceLock<String> = OnceLock::new();
+    PATH_CACHE.get_or_init(|| {
+        let shell = std::env::var("SHELL")
+            .ok()
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| "/bin/zsh".to_string());
+
+        let login_path = Command::new(&shell)
+            .args(["-lc", "printf '%s' \"$PATH\""])
+            .output()
+            .ok()
+            .filter(|o| o.status.success())
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+            .filter(|s| !s.is_empty());
+
+        let base_path = login_path
+            .or_else(|| std::env::var("PATH").ok())
+            .unwrap_or_default();
+
+        let mut extra = vec![
+            "/opt/homebrew/bin".to_string(),
+            "/opt/homebrew/sbin".to_string(),
+            "/usr/local/bin".to_string(),
+        ];
+        if let Some(home) = dirs::home_dir() {
+            extra.push(home.join(".local/bin").to_string_lossy().into_owned());
+            extra.push(home.join(".cargo/bin").to_string_lossy().into_owned());
+        }
+
+        merge_paths(&base_path, &extra)
+    })
+}
+
+fn merge_paths(base: &str, extra: &[String]) -> String {
+    let mut seen = Vec::new();
+    for entry in base.split(':').chain(extra.iter().map(String::as_str)) {
+        if !entry.is_empty() && !seen.iter().any(|existing| existing == entry) {
+            seen.push(entry.to_string());
+        }
+    }
+    seen.join(":")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_merge_paths_preserves_order_and_deduplicates() {
+        let base = "/usr/bin:/bin:/opt/homebrew/bin";
+        let extra = vec![
+            "/opt/homebrew/bin".to_string(),
+            "/usr/local/bin".to_string(),
+            "".to_string(),
+        ];
+        assert_eq!(
+            merge_paths(base, &extra),
+            "/usr/bin:/bin:/opt/homebrew/bin:/usr/local/bin"
+        );
     }
 }
