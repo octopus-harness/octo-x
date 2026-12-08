@@ -4,11 +4,26 @@
 ![GUI](https://img.shields.io/badge/UI-egui%20%2F%20eframe-blue)
 ![Tray](https://img.shields.io/badge/Tray-tray--icon-lightgrey)
 
-**A lightweight menu-bar script launcher powered by `octo-run` style Markdown files.**
+**A zero-bloat, native Rust menu-bar script launcher powered by Markdown.**
 
-`octox` lives in your system tray and summons a fast, borderless launcher on a global hotkey—letting you search, parameterize, and run local shell scripts without leaving your keyboard.
+Stop digging through `.zshrc` aliases or waiting on heavy Electron launchers. `octox` lives in your system tray and summons a fast, borderless `egui` launcher on a global hotkey—letting you search, parameterize, and run local shell scripts without leaving your keyboard.
 
 ![octox](docs/screenshot.png)
+
+---
+
+## Why `octox`?
+
+- **Native & Instant** — Built in Rust with `egui`, `octox` starts in milliseconds and uses minimal memory—no Electron runtime, no background bloat.
+- **Markdown-as-UI** — Turn plain `.md` files into searchable, parameterized commands. No proprietary plugin SDKs or JSON schemas to learn.
+- **Keep Your Flow** — Summon from anywhere with `Ctrl+'`, fill in arguments, and get native desktop notifications when long-running scripts finish.
+
+| | `octox` | Shell Aliases | Heavy Launchers (Raycast / Alfred) |
+| :--- | :--- | :--- | :--- |
+| **Runtime** | Native Rust (`egui`) | Terminal only | Electron / proprietary |
+| **Script Format** | Plain `.md` files | `.zshrc` / `.bashrc` | Custom plugins / extensions |
+| **Discoverability** | Instant fuzzy search + categories | `grep` or memory | Built-in search |
+| **Parameterization** | Prompted UI inputs | Manual CLI flags | Varies by extension |
 
 ---
 
