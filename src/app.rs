@@ -183,6 +183,19 @@ impl eframe::App for OctoxApp {
                 .frame(false);
 
             let resp = ui.add(text_edit);
+            if resp.changed() {
+                if let Some(expanded) = crate::input::expand_slot_prefix(&self.input, &self.scripts)
+                {
+                    self.input = expanded;
+                    if let Some(mut state) = egui::TextEdit::load_state(ctx, resp.id) {
+                        let ccursor = egui::text::CCursor::new(self.input.chars().count());
+                        state
+                            .cursor
+                            .set_char_range(Some(egui::text::CCursorRange::one(ccursor)));
+                        state.store(ctx, resp.id);
+                    }
+                }
+            }
             if self.focus_input {
                 resp.request_focus();
                 self.focus_input = false;
