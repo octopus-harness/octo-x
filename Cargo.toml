@@ -1,6 +1,6 @@
 [package]
 name = "octox"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 description = "Lightweight menu-bar script launcher using octo-run style markdown files"
 license = "MIT"
