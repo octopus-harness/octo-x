@@ -2706,6 +2706,7 @@ dependencies = [
  "shell-words",
  "toml",
  "tray-icon",
+ "winit",
 ]
 
 [[package]]

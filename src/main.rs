@@ -58,6 +58,14 @@ fn main() -> eframe::Result<()> {
         .build()
         .expect("Failed to create tray icon");
 
+    #[cfg(target_os = "macos")]
+    let event_loop_builder: Option<eframe::EventLoopBuilderHook> = Some(Box::new(|builder| {
+        use winit::platform::macos::{ActivationPolicy, EventLoopBuilderExtMacOS};
+        builder.with_activation_policy(ActivationPolicy::Accessory);
+    }));
+    #[cfg(not(target_os = "macos"))]
+    let event_loop_builder: Option<eframe::EventLoopBuilderHook> = None;
+
     let native_options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([620.0, 380.0])
@@ -65,6 +73,7 @@ fn main() -> eframe::Result<()> {
             .with_always_on_top()
             .with_visible(false)
             .with_resizable(false),
+        event_loop_builder,
         ..Default::default()
     };
 
