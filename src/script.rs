@@ -188,7 +188,11 @@ fn assign_slots(entries: &mut Vec<ScriptEntry>, pinned: &[String]) {
     });
 
     for (idx, entry) in entries.iter_mut().enumerate() {
-        entry.slot = Some(idx + 1);
+        if pin_rank.contains_key(entry.name.as_str()) {
+            entry.slot = Some(idx + 1);
+        } else {
+            entry.slot = None;
+        }
     }
 }
 
@@ -240,6 +244,6 @@ echo "Deploying $1"
         assert_eq!(list[1].name, "deploy");
         assert_eq!(list[1].slot, Some(2));
         assert_eq!(list[2].name, "alpha");
-        assert_eq!(list[2].slot, Some(3));
+        assert_eq!(list[2].slot, None);
     }
 }

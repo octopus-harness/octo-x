@@ -6,13 +6,14 @@ use eframe::egui;
 use global_hotkey::GlobalHotKeyEvent;
 use std::process::Command;
 use std::time::Duration;
-use tray_icon::menu::{MenuEvent, MenuId};
+use tray_icon::menu::{CheckMenuItem, MenuEvent, MenuId};
 
 pub struct TrayMenuIds {
     pub open: MenuId,
     pub reload: MenuId,
     pub open_scripts_dir: MenuId,
     pub open_config_dir: MenuId,
+    pub autostart: MenuId,
     pub quit: MenuId,
 }
 
@@ -23,8 +24,11 @@ pub struct OctoxApp {
     selected_idx: usize,
     visible: bool,
     focus_input: bool,
+    has_gained_focus: bool,
     menu_ids: TrayMenuIds,
+    autostart_item: CheckMenuItem,
     hotkey_id: u32,
+    focus_restorer: crate::focus::FocusRestorer,
 }
 
 impl OctoxApp {
@@ -32,6 +36,7 @@ impl OctoxApp {
         config: Config,
         scripts: Vec<ScriptEntry>,
         menu_ids: TrayMenuIds,
+        autostart_item: CheckMenuItem,
         hotkey_id: u32,
     ) -> Self {
         Self {
@@ -41,14 +46,19 @@ impl OctoxApp {
             selected_idx: 0,
             visible: false,
             focus_input: false,
+            has_gained_focus: false,
             menu_ids,
+            autostart_item,
             hotkey_id,
+            focus_restorer: crate::focus::FocusRestorer::default(),
         }
     }
 
     fn show_palette(&mut self, ctx: &egui::Context) {
+        self.focus_restorer.capture();
         self.visible = true;
         self.focus_input = true;
+        self.has_gained_focus = false;
         self.input.clear();
         self.selected_idx = 0;
 
@@ -64,16 +74,22 @@ impl OctoxApp {
 
         ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
         ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+        ctx.request_repaint();
     }
 
-    fn hide_palette(&mut self, ctx: &egui::Context) {
+    fn hide_palette(&mut self, ctx: &egui::Context, restore_focus: bool) {
         self.visible = false;
         ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+        if restore_focus {
+            self.focus_restorer.restore();
+        } else {
+            self.focus_restorer.clear();
+        }
     }
 
     fn toggle_palette(&mut self, ctx: &egui::Context) {
         if self.visible {
-            self.hide_palette(ctx);
+            self.hide_palette(ctx, true);
         } else {
             self.show_palette(ctx);
         }
@@ -96,6 +112,12 @@ impl OctoxApp {
                 open_in_file_manager(&self.config.scripts_dir_path());
             } else if event.id == self.menu_ids.open_config_dir {
                 open_in_file_manager(&Config::config_dir());
+            } else if event.id == self.menu_ids.autostart {
+                let target_state = self.autostart_item.is_checked();
+                if let Err(e) = crate::autostart::set_enabled(target_state) {
+                    eprintln!("Failed to update Launch at Login: {e}");
+                    self.autostart_item.set_checked(!target_state);
+                }
             } else if event.id == self.menu_ids.quit {
                 std::process::exit(0);
             }
@@ -114,9 +136,17 @@ impl eframe::App for OctoxApp {
             return;
         }
 
+        let focused = ctx.input(|i| i.viewport().focused);
+        if focused == Some(true) {
+            self.has_gained_focus = true;
+        } else if self.has_gained_focus && focused == Some(false) {
+            self.hide_palette(ctx, false);
+            return;
+        }
+
         // Hide on Escape.
         if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
-            self.hide_palette(ctx);
+            self.hide_palette(ctx, true);
             return;
         }
 
@@ -150,15 +180,23 @@ impl eframe::App for OctoxApp {
                 let script = sel.clone();
                 let args = parsed.args.clone();
                 let shell = self.config.default_shell.clone();
-                self.hide_palette(ctx);
+                self.hide_palette(ctx, true);
                 run_script_background(script, args, shell);
                 return;
             }
         }
 
+        let theme = ThemeColors::from_config(&self.config.theme);
+        let mut visuals = egui::Visuals::dark();
+        visuals.override_text_color = Some(theme.text);
+        visuals.widgets.noninteractive.fg_stroke.color = theme.text;
+        visuals.widgets.noninteractive.bg_stroke.color = theme.border;
+        visuals.selection.bg_fill = theme.selection_bg;
+        ctx.set_visuals(visuals);
+
         let panel_frame = egui::Frame::none()
-            .fill(egui::Color32::from_rgb(24, 24, 28))
-            .stroke(egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(58, 58, 68)))
+            .fill(theme.background)
+            .stroke(egui::Stroke::new(1.0_f32, theme.border))
             .rounding(egui::Rounding::same(10.0))
             .inner_margin(egui::Margin::same(12.0));
 
@@ -172,6 +210,19 @@ impl eframe::App for OctoxApp {
                 .frame(false);
 
             let resp = ui.add(text_edit);
+            if resp.changed() {
+                if let Some(expanded) = crate::input::expand_slot_prefix(&self.input, &self.scripts)
+                {
+                    self.input = expanded;
+                    if let Some(mut state) = egui::TextEdit::load_state(ctx, resp.id) {
+                        let ccursor = egui::text::CCursor::new(self.input.chars().count());
+                        state
+                            .cursor
+                            .set_char_range(Some(egui::text::CCursorRange::one(ccursor)));
+                        state.store(ctx, resp.id);
+                    }
+                }
+            }
             if self.focus_input {
                 resp.request_focus();
                 self.focus_input = false;
@@ -182,10 +233,7 @@ impl eframe::App for OctoxApp {
             ui.add_space(6.0);
 
             if parsed.matches.is_empty() {
-                ui.colored_label(
-                    egui::Color32::from_rgb(140, 140, 155),
-                    "No matching scripts in ~/.octox/",
-                );
+                ui.colored_label(theme.text_dim, "No matching scripts in ~/.octox/");
                 return;
             }
 
@@ -195,7 +243,7 @@ impl eframe::App for OctoxApp {
                     for (idx, script) in parsed.matches.iter().enumerate() {
                         let is_selected = idx == self.selected_idx;
                         let bg = if is_selected {
-                            egui::Color32::from_rgb(46, 52, 72)
+                            theme.selection_bg
                         } else {
                             egui::Color32::TRANSPARENT
                         };
@@ -207,33 +255,28 @@ impl eframe::App for OctoxApp {
                             .show(ui, |ui| {
                                 ui.horizontal(|ui| {
                                     if let Some(slot) = script.slot {
-                                        ui.colored_label(
-                                            egui::Color32::from_rgb(130, 180, 255),
-                                            format!("[{slot}]"),
-                                        );
+                                        ui.colored_label(theme.slot, format!("[{slot}]"));
                                     }
-                                    ui.strong(&script.name);
+                                    ui.label(
+                                        egui::RichText::new(&script.name)
+                                            .strong()
+                                            .color(theme.text),
+                                    );
                                     if script.args_spec != "-" && !script.args_spec.is_empty() {
                                         ui.colored_label(
-                                            egui::Color32::from_rgb(150, 150, 165),
+                                            theme.args,
                                             format!("({})", script.args_spec),
                                         );
                                     }
                                     ui.with_layout(
                                         egui::Layout::right_to_left(egui::Align::Center),
                                         |ui| {
-                                            ui.colored_label(
-                                                egui::Color32::from_rgb(115, 115, 130),
-                                                &script.category,
-                                            );
+                                            ui.colored_label(theme.category, &script.category);
                                         },
                                     );
                                 });
                                 if !script.description.is_empty() {
-                                    ui.colored_label(
-                                        egui::Color32::from_rgb(165, 165, 180),
-                                        &script.description,
-                                    );
+                                    ui.colored_label(theme.text_muted, &script.description);
                                 }
                             });
 
@@ -247,7 +290,7 @@ impl eframe::App for OctoxApp {
         if let Some(chosen) = clicked_script {
             let args = parsed.args;
             let shell = self.config.default_shell.clone();
-            self.hide_palette(ctx);
+            self.hide_palette(ctx, true);
             run_script_background(chosen, args, shell);
         }
     }
@@ -260,4 +303,52 @@ fn open_in_file_manager(path: &std::path::Path) {
     let _ = Command::new("xdg-open").arg(path).spawn();
     #[cfg(target_os = "windows")]
     let _ = Command::new("explorer").arg(path).spawn();
+}
+
+struct ThemeColors {
+    background: egui::Color32,
+    border: egui::Color32,
+    selection_bg: egui::Color32,
+    text: egui::Color32,
+    text_muted: egui::Color32,
+    text_dim: egui::Color32,
+    slot: egui::Color32,
+    args: egui::Color32,
+    category: egui::Color32,
+}
+
+impl ThemeColors {
+    fn from_config(cfg: &crate::config::ThemeConfig) -> Self {
+        Self {
+            background: parse_hex_color(&cfg.background, egui::Color32::from_rgb(0x1a, 0x1b, 0x26)),
+            border: parse_hex_color(&cfg.border, egui::Color32::from_rgb(0x41, 0x48, 0x68)),
+            selection_bg: parse_hex_color(
+                &cfg.selection_bg,
+                egui::Color32::from_rgb(0x28, 0x34, 0x57),
+            ),
+            text: parse_hex_color(&cfg.text, egui::Color32::from_rgb(0xc0, 0xca, 0xf5)),
+            text_muted: parse_hex_color(&cfg.text_muted, egui::Color32::from_rgb(0xa9, 0xb1, 0xd6)),
+            text_dim: parse_hex_color(&cfg.text_dim, egui::Color32::from_rgb(0x56, 0x5f, 0x89)),
+            slot: parse_hex_color(&cfg.slot, egui::Color32::from_rgb(0x7a, 0xa2, 0xf7)),
+            args: parse_hex_color(&cfg.args, egui::Color32::from_rgb(0x7d, 0xcf, 0xff)),
+            category: parse_hex_color(&cfg.category, egui::Color32::from_rgb(0xbb, 0x9a, 0xf7)),
+        }
+    }
+}
+
+fn parse_hex_color(hex: &str, fallback: egui::Color32) -> egui::Color32 {
+    let trimmed = hex.trim().strip_prefix('#').unwrap_or(hex.trim());
+    if trimmed.len() != 6 {
+        return fallback;
+    }
+    let Ok(r) = u8::from_str_radix(&trimmed[0..2], 16) else {
+        return fallback;
+    };
+    let Ok(g) = u8::from_str_radix(&trimmed[2..4], 16) else {
+        return fallback;
+    };
+    let Ok(b) = u8::from_str_radix(&trimmed[4..6], 16) else {
+        return fallback;
+    };
+    egui::Color32::from_rgb(r, g, b)
 }

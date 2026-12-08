@@ -115,6 +115,24 @@ fn fuzzy_subsequence(haystack: &str, needle: &str) -> bool {
     false
 }
 
+/// If `input` is a positive slot number followed by a single space (e.g. `"1 "`)
+/// and a script is assigned to that slot, returns `Some("<script_name> ")`.
+pub fn expand_slot_prefix(input: &str, scripts: &[ScriptEntry]) -> Option<String> {
+    let trimmed_start = input.trim_start();
+    let num_str = trimmed_start.strip_suffix(' ')?;
+    if num_str.is_empty() || !num_str.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    let slot_num = num_str.parse::<usize>().ok()?;
+    if slot_num == 0 {
+        return None;
+    }
+    scripts
+        .iter()
+        .find(|s| s.slot == Some(slot_num))
+        .map(|s| format!("{} ", s.name))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -165,5 +183,22 @@ mod tests {
         assert_eq!(parsed.matches.len(), 1);
         assert_eq!(parsed.matches[0].name, "hello");
         assert_eq!(parsed.args, vec!["world"]);
+    }
+
+    #[test]
+    fn test_expand_slot_prefix() {
+        let scripts = sample_scripts();
+        assert_eq!(
+            expand_slot_prefix("1 ", &scripts),
+            Some("deploy ".to_string())
+        );
+        assert_eq!(
+            expand_slot_prefix("2 ", &scripts),
+            Some("hello ".to_string())
+        );
+        assert_eq!(expand_slot_prefix("99 ", &scripts), None);
+        assert_eq!(expand_slot_prefix("0 ", &scripts), None);
+        assert_eq!(expand_slot_prefix("1", &scripts), None);
+        assert_eq!(expand_slot_prefix("1 foo", &scripts), None);
     }
 }

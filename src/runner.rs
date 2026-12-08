@@ -1,4 +1,5 @@
 use crate::script::ScriptEntry;
+#[cfg(not(target_os = "macos"))]
 use notify_rust::Notification;
 use std::process::Command;
 
@@ -99,7 +100,14 @@ fn truncate_preview(s: &str, max_chars: usize) -> String {
 }
 
 fn send_notification(summary: &str, body: &str) {
-    if let Err(e) = Notification::new().summary(summary).body(body).show() {
-        eprintln!("Notification error ({summary}): {e}");
+    #[cfg(target_os = "macos")]
+    {
+        eprintln!("{summary}: {body}");
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        if let Err(e) = Notification::new().summary(summary).body(body).show() {
+            eprintln!("Notification error ({summary}): {e}");
+        }
     }
 }

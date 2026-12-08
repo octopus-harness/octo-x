@@ -1,5 +1,7 @@
 mod app;
+mod autostart;
 mod config;
+mod focus;
 mod input;
 mod runner;
 mod script;
@@ -10,7 +12,7 @@ use eframe::egui;
 use global_hotkey::hotkey::{Code, HotKey, Modifiers};
 use global_hotkey::GlobalHotKeyManager;
 use script::load_or_init_scripts;
-use tray_icon::menu::{Menu, MenuItem, PredefinedMenuItem};
+use tray_icon::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tray_icon::{Icon, TrayIconBuilder};
 
 fn main() -> eframe::Result<()> {
@@ -30,6 +32,8 @@ fn main() -> eframe::Result<()> {
     let item_reload = MenuItem::new("Reload Scripts", true, None);
     let item_scripts_dir = MenuItem::new("Open Scripts Folder (~/.octox)", true, None);
     let item_config_dir = MenuItem::new("Open Config (~/.config/octox)", true, None);
+    let item_autostart =
+        CheckMenuItem::new("Launch at Login", true, autostart::is_enabled(), None);
     let item_quit = MenuItem::new("Quit", true, None);
 
     let _ = tray_menu.append_items(&[
@@ -39,6 +43,8 @@ fn main() -> eframe::Result<()> {
         &item_scripts_dir,
         &item_config_dir,
         &PredefinedMenuItem::separator(),
+        &item_autostart,
+        &PredefinedMenuItem::separator(),
         &item_quit,
     ]);
 
@@ -47,6 +53,7 @@ fn main() -> eframe::Result<()> {
         reload: item_reload.id().clone(),
         open_scripts_dir: item_scripts_dir.id().clone(),
         open_config_dir: item_config_dir.id().clone(),
+        autostart: item_autostart.id().clone(),
         quit: item_quit.id().clone(),
     };
 
@@ -55,8 +62,17 @@ fn main() -> eframe::Result<()> {
         .with_menu(Box::new(tray_menu))
         .with_tooltip("octox")
         .with_icon(icon)
+        .with_icon_as_template(true)
         .build()
         .expect("Failed to create tray icon");
+
+    #[cfg(target_os = "macos")]
+    let event_loop_builder: Option<eframe::EventLoopBuilderHook> = Some(Box::new(|builder| {
+        use winit::platform::macos::{ActivationPolicy, EventLoopBuilderExtMacOS};
+        builder.with_activation_policy(ActivationPolicy::Accessory);
+    }));
+    #[cfg(not(target_os = "macos"))]
+    let event_loop_builder: Option<eframe::EventLoopBuilderHook> = None;
 
     let native_options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
@@ -65,17 +81,21 @@ fn main() -> eframe::Result<()> {
             .with_always_on_top()
             .with_visible(false)
             .with_resizable(false),
+        event_loop_builder,
         ..Default::default()
     };
 
     eframe::run_native(
         "octox",
         native_options,
-        Box::new(move |_cc| {
+        Box::new(move |cc| {
+            cc.egui_ctx
+                .send_viewport_cmd(egui::ViewportCommand::Visible(false));
             Ok(Box::new(OctoxApp::new(
                 config,
                 scripts,
                 menu_ids,
+                item_autostart,
                 hotkey.id(),
             )))
         }),
