@@ -81,7 +81,9 @@ fn main() -> eframe::Result<()> {
     eframe::run_native(
         "octox",
         native_options,
-        Box::new(move |_cc| {
+        Box::new(move |cc| {
+            cc.egui_ctx
+                .send_viewport_cmd(egui::ViewportCommand::Visible(false));
             Ok(Box::new(OctoxApp::new(
                 config,
                 scripts,
