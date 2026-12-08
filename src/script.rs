@@ -170,7 +170,7 @@ pub fn save_cache(cache_path: &Path, entries: &[ScriptEntry]) {
     }
 }
 
-fn assign_slots(entries: &mut Vec<ScriptEntry>, pinned: &[String]) {
+fn assign_slots(entries: &mut [ScriptEntry], pinned: &[String]) {
     let mut pin_rank: HashMap<&str, usize> = HashMap::new();
     for (idx, name) in pinned.iter().enumerate() {
         pin_rank.entry(name.as_str()).or_insert(idx);

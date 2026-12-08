@@ -3,6 +3,11 @@ name = "octox"
 version = "1.0.0"
 edition = "2021"
 description = "Lightweight menu-bar script launcher using octo-run style markdown files"
+license = "MIT"
+repository = "https://github.com/octopus-harness/octo-x"
+readme = "README.md"
+keywords = ["launcher", "menubar", "scripts", "macos", "egui"]
+categories = ["command-line-utilities", "gui"]
 
 [dependencies]
 dirs = "5.0"
