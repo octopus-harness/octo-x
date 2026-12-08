@@ -167,9 +167,17 @@ impl eframe::App for OctoxApp {
             }
         }
 
+        let theme = ThemeColors::from_config(&self.config.theme);
+        let mut visuals = egui::Visuals::dark();
+        visuals.override_text_color = Some(theme.text);
+        visuals.widgets.noninteractive.fg_stroke.color = theme.text;
+        visuals.widgets.noninteractive.bg_stroke.color = theme.border;
+        visuals.selection.bg_fill = theme.selection_bg;
+        ctx.set_visuals(visuals);
+
         let panel_frame = egui::Frame::none()
-            .fill(egui::Color32::from_rgb(24, 24, 28))
-            .stroke(egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(58, 58, 68)))
+            .fill(theme.background)
+            .stroke(egui::Stroke::new(1.0_f32, theme.border))
             .rounding(egui::Rounding::same(10.0))
             .inner_margin(egui::Margin::same(12.0));
 
@@ -206,10 +214,7 @@ impl eframe::App for OctoxApp {
             ui.add_space(6.0);
 
             if parsed.matches.is_empty() {
-                ui.colored_label(
-                    egui::Color32::from_rgb(140, 140, 155),
-                    "No matching scripts in ~/.octox/",
-                );
+                ui.colored_label(theme.text_dim, "No matching scripts in ~/.octox/");
                 return;
             }
 
@@ -219,7 +224,7 @@ impl eframe::App for OctoxApp {
                     for (idx, script) in parsed.matches.iter().enumerate() {
                         let is_selected = idx == self.selected_idx;
                         let bg = if is_selected {
-                            egui::Color32::from_rgb(46, 52, 72)
+                            theme.selection_bg
                         } else {
                             egui::Color32::TRANSPARENT
                         };
@@ -231,33 +236,28 @@ impl eframe::App for OctoxApp {
                             .show(ui, |ui| {
                                 ui.horizontal(|ui| {
                                     if let Some(slot) = script.slot {
-                                        ui.colored_label(
-                                            egui::Color32::from_rgb(130, 180, 255),
-                                            format!("[{slot}]"),
-                                        );
+                                        ui.colored_label(theme.slot, format!("[{slot}]"));
                                     }
-                                    ui.strong(&script.name);
+                                    ui.label(
+                                        egui::RichText::new(&script.name)
+                                            .strong()
+                                            .color(theme.text),
+                                    );
                                     if script.args_spec != "-" && !script.args_spec.is_empty() {
                                         ui.colored_label(
-                                            egui::Color32::from_rgb(150, 150, 165),
+                                            theme.args,
                                             format!("({})", script.args_spec),
                                         );
                                     }
                                     ui.with_layout(
                                         egui::Layout::right_to_left(egui::Align::Center),
                                         |ui| {
-                                            ui.colored_label(
-                                                egui::Color32::from_rgb(115, 115, 130),
-                                                &script.category,
-                                            );
+                                            ui.colored_label(theme.category, &script.category);
                                         },
                                     );
                                 });
                                 if !script.description.is_empty() {
-                                    ui.colored_label(
-                                        egui::Color32::from_rgb(165, 165, 180),
-                                        &script.description,
-                                    );
+                                    ui.colored_label(theme.text_muted, &script.description);
                                 }
                             });
 
@@ -284,4 +284,52 @@ fn open_in_file_manager(path: &std::path::Path) {
     let _ = Command::new("xdg-open").arg(path).spawn();
     #[cfg(target_os = "windows")]
     let _ = Command::new("explorer").arg(path).spawn();
+}
+
+struct ThemeColors {
+    background: egui::Color32,
+    border: egui::Color32,
+    selection_bg: egui::Color32,
+    text: egui::Color32,
+    text_muted: egui::Color32,
+    text_dim: egui::Color32,
+    slot: egui::Color32,
+    args: egui::Color32,
+    category: egui::Color32,
+}
+
+impl ThemeColors {
+    fn from_config(cfg: &crate::config::ThemeConfig) -> Self {
+        Self {
+            background: parse_hex_color(&cfg.background, egui::Color32::from_rgb(0x1a, 0x1b, 0x26)),
+            border: parse_hex_color(&cfg.border, egui::Color32::from_rgb(0x41, 0x48, 0x68)),
+            selection_bg: parse_hex_color(
+                &cfg.selection_bg,
+                egui::Color32::from_rgb(0x28, 0x34, 0x57),
+            ),
+            text: parse_hex_color(&cfg.text, egui::Color32::from_rgb(0xc0, 0xca, 0xf5)),
+            text_muted: parse_hex_color(&cfg.text_muted, egui::Color32::from_rgb(0xa9, 0xb1, 0xd6)),
+            text_dim: parse_hex_color(&cfg.text_dim, egui::Color32::from_rgb(0x56, 0x5f, 0x89)),
+            slot: parse_hex_color(&cfg.slot, egui::Color32::from_rgb(0x7a, 0xa2, 0xf7)),
+            args: parse_hex_color(&cfg.args, egui::Color32::from_rgb(0x7d, 0xcf, 0xff)),
+            category: parse_hex_color(&cfg.category, egui::Color32::from_rgb(0xbb, 0x9a, 0xf7)),
+        }
+    }
+}
+
+fn parse_hex_color(hex: &str, fallback: egui::Color32) -> egui::Color32 {
+    let trimmed = hex.trim().strip_prefix('#').unwrap_or(hex.trim());
+    if trimmed.len() != 6 {
+        return fallback;
+    }
+    let Ok(r) = u8::from_str_radix(&trimmed[0..2], 16) else {
+        return fallback;
+    };
+    let Ok(g) = u8::from_str_radix(&trimmed[2..4], 16) else {
+        return fallback;
+    };
+    let Ok(b) = u8::from_str_radix(&trimmed[4..6], 16) else {
+        return fallback;
+    };
+    egui::Color32::from_rgb(r, g, b)
 }

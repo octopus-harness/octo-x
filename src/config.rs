@@ -4,12 +4,43 @@ use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
+pub struct ThemeConfig {
+    pub background: String,
+    pub border: String,
+    pub selection_bg: String,
+    pub text: String,
+    pub text_muted: String,
+    pub text_dim: String,
+    pub slot: String,
+    pub args: String,
+    pub category: String,
+}
+
+impl Default for ThemeConfig {
+    fn default() -> Self {
+        Self {
+            background: "#1a1b26".to_string(),
+            border: "#414868".to_string(),
+            selection_bg: "#283457".to_string(),
+            text: "#c0caf5".to_string(),
+            text_muted: "#a9b1d6".to_string(),
+            text_dim: "#565f89".to_string(),
+            slot: "#7aa2f7".to_string(),
+            args: "#7dcfff".to_string(),
+            category: "#bb9af7".to_string(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Config {
     pub hotkey: String,
     pub scripts_dir: String,
     pub default_shell: String,
     pub cache_path: String,
     pub pinned: Vec<String>,
+    pub theme: ThemeConfig,
 }
 
 impl Default for Config {
@@ -20,6 +51,7 @@ impl Default for Config {
             default_shell: "zsh".to_string(),
             cache_path: "~/.config/octox/cache.json".to_string(),
             pinned: Vec::new(),
+            theme: ThemeConfig::default(),
         }
     }
 }
