@@ -61,18 +61,46 @@ Stop digging through `.zshrc` aliases or waiting on heavy Electron launchers. `o
 
 ---
 
-## Quick Start
+## Installation on macOS
 
-### Prerequisites
+### Quick Install (One-Liner)
+
+Download the pre-built Apple Silicon (`arm64`) release binary (`v1.0.0`) directly into `~/.local/bin/octox`:
+
+```bash
+mkdir -p ~/.local/bin && \
+curl -fsSL https://github.com/octopus-harness/octo-x/releases/download/v1.0.0/octox -o ~/.local/bin/octox && \
+chmod +x ~/.local/bin/octox
+```
+
+#### PATH Setup
+
+Ensure `~/.local/bin` is in your `$PATH` (for example, in `~/.zshrc`):
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+#### macOS Gatekeeper Note
+
+If macOS blocks execution of the unnotarized binary, clear the quarantine attribute:
+
+```bash
+xattr -d com.apple.quarantine ~/.local/bin/octox
+```
+
+### Building from Source
+
+#### Prerequisites
 
 - [Rust](https://www.rust-lang.org/tools/install) (2021 edition)
 
-### Build & Run
+#### Build & Run
 
 ```bash
 git clone https://github.com/octopus-harness/octo-x.git
 cd octo-x
-cargo run --release
+cargo build --release
 ```
 
 Or install the `octox` binary locally:
