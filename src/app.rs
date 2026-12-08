@@ -5,7 +5,7 @@ use crate::script::{reload_scripts, ScriptEntry};
 use eframe::egui;
 use global_hotkey::GlobalHotKeyEvent;
 use std::process::Command;
-use std::time::Duration;
+use std::sync::mpsc;
 use tray_icon::menu::{CheckMenuItem, MenuEvent, MenuId};
 
 pub struct TrayMenuIds {
@@ -28,6 +28,8 @@ pub struct OctoxApp {
     menu_ids: TrayMenuIds,
     autostart_item: CheckMenuItem,
     hotkey_id: u32,
+    hotkey_rx: mpsc::Receiver<GlobalHotKeyEvent>,
+    menu_rx: mpsc::Receiver<MenuEvent>,
     focus_restorer: crate::focus::FocusRestorer,
 }
 
@@ -38,6 +40,8 @@ impl OctoxApp {
         menu_ids: TrayMenuIds,
         autostart_item: CheckMenuItem,
         hotkey_id: u32,
+        hotkey_rx: mpsc::Receiver<GlobalHotKeyEvent>,
+        menu_rx: mpsc::Receiver<MenuEvent>,
     ) -> Self {
         Self {
             config,
@@ -50,6 +54,8 @@ impl OctoxApp {
             menu_ids,
             autostart_item,
             hotkey_id,
+            hotkey_rx,
+            menu_rx,
             focus_restorer: crate::focus::FocusRestorer::default(),
         }
     }
@@ -96,13 +102,13 @@ impl OctoxApp {
     }
 
     fn handle_events(&mut self, ctx: &egui::Context) {
-        while let Ok(event) = GlobalHotKeyEvent::receiver().try_recv() {
+        while let Ok(event) = self.hotkey_rx.try_recv() {
             if event.id == self.hotkey_id && event.state == global_hotkey::HotKeyState::Pressed {
                 self.toggle_palette(ctx);
             }
         }
 
-        while let Ok(event) = MenuEvent::receiver().try_recv() {
+        while let Ok(event) = self.menu_rx.try_recv() {
             if event.id == self.menu_ids.open {
                 self.show_palette(ctx);
             } else if event.id == self.menu_ids.reload {
@@ -128,9 +134,6 @@ impl OctoxApp {
 impl eframe::App for OctoxApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.handle_events(ctx);
-
-        // Keep polling tray & hotkey events lightly even when hidden.
-        ctx.request_repaint_after(Duration::from_millis(50));
 
         if !self.visible {
             return;
