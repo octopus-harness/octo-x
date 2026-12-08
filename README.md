@@ -37,6 +37,30 @@ Stop digging through `.zshrc` aliases or waiting on heavy Electron launchers. `o
 
 ---
 
+## Keyboard Shortcuts & Workflow
+
+`octox` is designed for zero-mouse execution:
+
+1. **Summon** — Press `Ctrl+'` anywhere to open the floating launcher.
+2. **Search** — Start typing to fuzzy-filter scripts by name, description, or category.
+3. **Navigate** — Use `↑` / `↓` to move through results.
+4. **Autocomplete & Pass Arguments** — Press `Tab` to fill in the selected script name (or type a pinned item's number followed by `Space` to auto-expand it), then type your arguments (e.g., `hello Alice`).
+5. **Run** — Press `Enter` to execute the script in the background; `octox` hides immediately and sends a native notification when it finishes.
+6. **Dismiss** — Press `Esc` to close the launcher without running anything.
+
+| Shortcut | Action |
+| :--- | :--- |
+| `Ctrl+'` | Toggle the launcher from anywhere |
+| `↑` / `↓` | Move selection up / down |
+| `Tab` | Autocomplete the selected script name |
+| `<number>` + `Space` | Auto-expand a pinned script by its number |
+| `Enter` | Run the selected script with arguments |
+| `Esc` | Hide the launcher |
+
+> **Tip:** Use the menu-bar tray icon to **Reload Scripts** after editing `~/.octox/*.md`, or open your scripts and config folders directly.
+
+---
+
 ## Quick Start
 
 ### Prerequisites
@@ -46,7 +70,7 @@ Stop digging through `.zshrc` aliases or waiting on heavy Electron launchers. `o
 ### Build & Run
 
 ```bash
-git clone https://github.com/<your-username>/octo-x.git
+git clone https://github.com/octopus-harness/octo-x.git
 cd octo-x
 cargo run --release
 ```
