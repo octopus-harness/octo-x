@@ -105,7 +105,7 @@ echo "Hello, $1!"
 
 ## Configuration
 
-`octox` reads its configuration from `~/.config/octox/config.toml`:
+`octox` reads its configuration from `~/.config/octox/config.toml` (created automatically with defaults on first launch):
 
 ```toml
 hotkey = "Ctrl+'"
@@ -113,4 +113,39 @@ scripts_dir = "~/.octox"
 default_shell = "zsh"
 cache_path = "~/.config/octox/cache.json"
 pinned = []
+
+[theme]
+background = "#1a1b26"
+border = "#414868"
+selection_bg = "#283457"
+text = "#c0caf5"
+text_muted = "#a9b1d6"
+text_dim = "#565f89"
+slot = "#7aa2f7"
+args = "#7dcfff"
+category = "#bb9af7"
 ```
+
+| Key | Default | Description |
+| :--- | :--- | :--- |
+| `hotkey` | `"Ctrl+'"` | Global shortcut to toggle the launcher |
+| `scripts_dir` | `"~/.octox"` | Directory scanned for `.md` script files |
+| `default_shell` | `"zsh"` | Shell used to execute scripts |
+| `cache_path` | `"~/.config/octox/cache.json"` | Path to the script metadata cache |
+| `pinned` | `[]` | Ordered list of pinned script names (assigned slots `1`, `2`, ...) |
+
+### Theming
+
+`octox` is themed to **Tokyo Midnight** by default. You can customize every color in the launcher UI using hex values under `[theme]`:
+
+| Key | Default (Tokyo Midnight) | Controls |
+| :--- | :--- | :--- |
+| `background` | `#1a1b26` | Launcher window background |
+| `border` | `#414868` | Window border |
+| `selection_bg` | `#283457` | Highlighted row background |
+| `text` | `#c0caf5` | Primary text and script names |
+| `text_muted` | `#a9b1d6` | Script descriptions |
+| `text_dim` | `#565f89` | Secondary/hint text |
+| `slot` | `#7aa2f7` | Pinned slot numbers (`1`, `2`, ...) |
+| `args` | `#7dcfff` | Script argument placeholders |
+| `category` | `#bb9af7` | Category badges |
