@@ -99,7 +99,7 @@ category: Utilities
 ```zsh
 echo "Hello, $1!"
 ```
-```
+
 
 ---
 
