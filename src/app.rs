@@ -295,7 +295,6 @@ impl eframe::App for OctoxApp {
             }
 
             egui::ScrollArea::vertical()
-                .max_height(280.0)
                 .animated(false)
                 .show(ui, |ui| {
                     for (idx, &script_idx) in self.cached_matches.iter().enumerate() {
@@ -514,7 +513,6 @@ mod tests {
                         app.focus_input = false;
                     }
                     egui::ScrollArea::vertical()
-                        .max_height(280.0)
                         .animated(false)
                         .show(ui, |ui| {
                             for &script_idx in &app.cached_matches {
@@ -537,7 +535,6 @@ mod tests {
                     .frame(false);
                 let _ = ui.add(text_edit);
                 egui::ScrollArea::vertical()
-                    .max_height(280.0)
                     .animated(false)
                     .show(ui, |ui| {
                         for &script_idx in &app.cached_matches {
