@@ -253,7 +253,6 @@ impl eframe::App for OctoxApp {
         let panel_frame = egui::Frame::none()
             .fill(theme.background)
             .stroke(egui::Stroke::new(1.0_f32, theme.border))
-            .rounding(egui::Rounding::same(10.0))
             .inner_margin(egui::Margin::same(12.0));
 
         let mut clicked_script: Option<ScriptEntry> = None;
