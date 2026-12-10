@@ -65,11 +65,11 @@ Stop digging through `.zshrc` aliases or waiting on heavy Electron launchers. `o
 
 ### Quick Install (One-Liner)
 
-Download the pre-built Apple Silicon (`arm64`) release binary (`v1.0.1`) directly into `~/.local/bin/octox`:
+Download the pre-built Apple Silicon (`arm64`) release binary (`v1.0.2`) directly into `~/.local/bin/octox`:
 
 ```bash
 mkdir -p ~/.local/bin && \
-curl -fsSL https://github.com/octopus-harness/octo-x/releases/download/v1.0.1/octox -o ~/.local/bin/octox && \
+curl -fsSL https://github.com/octopus-harness/octo-x/releases/download/v1.0.2/octox -o ~/.local/bin/octox && \
 chmod +x ~/.local/bin/octox
 ```
 
