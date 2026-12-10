@@ -95,6 +95,7 @@ fn main() -> eframe::Result<()> {
         "octox",
         native_options,
         Box::new(move |cc| {
+            cc.egui_ctx.set_theme(egui::Theme::Dark);
             app::configure_theme(&cc.egui_ctx, &config.theme);
             cc.egui_ctx
                 .send_viewport_cmd(egui::ViewportCommand::Visible(false));

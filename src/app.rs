@@ -246,6 +246,9 @@ impl eframe::App for OctoxApp {
         }
 
         let theme = self.theme;
+        if ctx.style().visuals.override_text_color != Some(theme.text) {
+            configure_theme(ctx, &self.config.theme);
+        }
 
         let panel_frame = egui::Frame::none()
             .fill(theme.background)
@@ -433,6 +436,19 @@ mod tests {
         let ctx = egui::Context::default();
         configure_theme(&ctx, &crate::config::ThemeConfig::default());
         assert!(!ctx.style().visuals.text_cursor.blink);
+    }
+
+    #[test]
+    fn configure_theme_preserves_colors_under_light_system_theme() {
+        let ctx = egui::Context::default();
+        ctx.set_theme(egui::Theme::Light);
+        let cfg = crate::config::ThemeConfig::default();
+        let expected = ThemeColors::from_config(&cfg);
+        configure_theme(&ctx, &cfg);
+        let visuals = &ctx.style().visuals;
+        assert_eq!(visuals.override_text_color, Some(expected.text));
+        assert_eq!(visuals.widgets.noninteractive.bg_stroke.color, expected.border);
+        assert!(!visuals.text_cursor.blink);
     }
 
     #[test]
