@@ -54,6 +54,7 @@ pub struct OctoxApp {
     cached_matches: Vec<usize>,
     cached_args: Vec<String>,
     selected_idx: usize,
+    scroll_to_selection: bool,
     visible: bool,
     focus_input: bool,
     has_gained_focus: bool,
@@ -86,6 +87,7 @@ impl OctoxApp {
             cached_matches: Vec::new(),
             cached_args: Vec::new(),
             selected_idx: 0,
+            scroll_to_selection: false,
             visible: false,
             focus_input: false,
             has_gained_focus: false,
@@ -126,6 +128,7 @@ impl OctoxApp {
         self.has_gained_focus = false;
         self.input.clear();
         self.selected_idx = 0;
+        self.scroll_to_selection = true;
         self.refresh_matches();
 
         // Center on primary monitor if available.
@@ -220,6 +223,7 @@ impl eframe::App for OctoxApp {
         // Handle Up / Down / Tab / Enter.
         if ctx.input(|i| i.key_pressed(egui::Key::ArrowDown)) && match_count > 0 {
             self.selected_idx = (self.selected_idx + 1) % match_count;
+            self.scroll_to_selection = true;
         }
         if ctx.input(|i| i.key_pressed(egui::Key::ArrowUp)) && match_count > 0 {
             self.selected_idx = if self.selected_idx == 0 {
@@ -227,11 +231,13 @@ impl eframe::App for OctoxApp {
             } else {
                 self.selected_idx - 1
             };
+            self.scroll_to_selection = true;
         }
         if ctx.input(|i| i.key_pressed(egui::Key::Tab)) {
             if let Some(&script_idx) = self.cached_matches.get(self.selected_idx) {
                 self.input = format!("{} ", self.scripts[script_idx].name);
                 self.focus_input = true;
+                self.scroll_to_selection = true;
                 self.refresh_matches();
             }
         }
@@ -295,6 +301,7 @@ impl eframe::App for OctoxApp {
             }
 
             egui::ScrollArea::vertical()
+                .max_height(ui.available_height())
                 .animated(false)
                 .show(ui, |ui| {
                     for (idx, &script_idx) in self.cached_matches.iter().enumerate() {
@@ -336,11 +343,15 @@ impl eframe::App for OctoxApp {
                                 }
                             });
 
+                        if is_selected && self.scroll_to_selection {
+                            row_resp.response.scroll_to_me(None);
+                        }
                         if row_resp.response.interact(egui::Sense::click()).clicked() {
                             clicked_script = Some(script.clone());
                         }
                     }
                 });
+            self.scroll_to_selection = false;
         });
 
         if let Some(chosen) = clicked_script {
