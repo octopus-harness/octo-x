@@ -40,6 +40,7 @@ pub fn configure_theme(ctx: &egui::Context, cfg: &crate::config::ThemeConfig) {
     visuals.override_text_color = Some(theme.text);
     visuals.widgets.noninteractive.fg_stroke.color = theme.text;
     visuals.widgets.noninteractive.bg_stroke.color = theme.border;
+    visuals.window_stroke = egui::Stroke::new(1.0_f32, theme.border);
     visuals.selection.bg_fill = theme.selection_bg;
     ctx.set_visuals(visuals);
 }
@@ -250,10 +251,10 @@ impl eframe::App for OctoxApp {
             configure_theme(ctx, &self.config.theme);
         }
 
-        let panel_frame = egui::Frame::none()
+        let panel_frame = egui::Frame::NONE
             .fill(theme.background)
             .stroke(egui::Stroke::new(1.0_f32, theme.border))
-            .inner_margin(egui::Margin::same(12.0));
+            .inner_margin(egui::Margin::same(12));
 
         let mut clicked_script: Option<ScriptEntry> = None;
 
@@ -307,10 +308,10 @@ impl eframe::App for OctoxApp {
                             egui::Color32::TRANSPARENT
                         };
 
-                        let row_resp = egui::Frame::none()
+                        let row_resp = egui::Frame::NONE
                             .fill(bg)
-                            .rounding(egui::Rounding::same(6.0))
-                            .inner_margin(egui::Margin::symmetric(8.0, 6.0))
+                            .corner_radius(egui::CornerRadius::same(6))
+                            .inner_margin(egui::Margin::symmetric(8, 6))
                             .show(ui, |ui| {
                                 ui.horizontal(|ui| {
                                     if let Some(slot_badge) = &badges.slot {
@@ -447,6 +448,7 @@ mod tests {
         let visuals = &ctx.style().visuals;
         assert_eq!(visuals.override_text_color, Some(expected.text));
         assert_eq!(visuals.widgets.noninteractive.bg_stroke.color, expected.border);
+        assert_eq!(visuals.window_stroke.color, expected.border);
         assert!(!visuals.text_cursor.blink);
     }
 
@@ -498,11 +500,10 @@ mod tests {
             let _ = ctx.run(raw.clone(), |ctx| {
                 // Simulate OctoxApp::update's UI pass without needing eframe::Frame.
                 let theme = &app.theme;
-                let panel_frame = egui::Frame::none()
+                let panel_frame = egui::Frame::NONE
                     .fill(theme.background)
                     .stroke(egui::Stroke::new(1.0_f32, theme.border))
-                    .rounding(egui::Rounding::same(10.0))
-                    .inner_margin(egui::Margin::same(12.0));
+                    .inner_margin(egui::Margin::same(12));
                 egui::CentralPanel::default().frame(panel_frame).show(ctx, |ui| {
                     let text_edit = egui::TextEdit::singleline(&mut app.input)
                         .desired_width(f32::INFINITY)
@@ -526,11 +527,10 @@ mod tests {
 
         let output = ctx.run(raw, |ctx| {
             let theme = &app.theme;
-            let panel_frame = egui::Frame::none()
+            let panel_frame = egui::Frame::NONE
                 .fill(theme.background)
                 .stroke(egui::Stroke::new(1.0_f32, theme.border))
-                .rounding(egui::Rounding::same(10.0))
-                .inner_margin(egui::Margin::same(12.0));
+                .inner_margin(egui::Margin::same(12));
             egui::CentralPanel::default().frame(panel_frame).show(ctx, |ui| {
                 let text_edit = egui::TextEdit::singleline(&mut app.input)
                     .desired_width(f32::INFINITY)

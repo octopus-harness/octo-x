@@ -11,7 +11,7 @@ categories = ["command-line-utilities", "gui"]
 
 [dependencies]
 dirs = "5.0"
-eframe = { version = "0.29", default-features = false, features = ["default_fonts", "glow"] }
+eframe = { version = "0.31", default-features = false, features = ["default_fonts", "glow"] }
 global-hotkey = "0.6"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
