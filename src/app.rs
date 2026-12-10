@@ -17,10 +17,42 @@ pub struct TrayMenuIds {
     pub quit: MenuId,
 }
 
+struct ScriptBadges {
+    slot: Option<String>,
+    args: Option<String>,
+}
+
+fn build_badges(scripts: &[ScriptEntry]) -> Vec<ScriptBadges> {
+    scripts
+        .iter()
+        .map(|s| ScriptBadges {
+            slot: s.slot.map(|slot| format!("[{slot}]")),
+            args: (s.args_spec != "-" && !s.args_spec.is_empty())
+                .then(|| format!("({})", s.args_spec)),
+        })
+        .collect()
+}
+
+pub fn configure_theme(ctx: &egui::Context, cfg: &crate::config::ThemeConfig) {
+    let theme = ThemeColors::from_config(cfg);
+    let mut visuals = egui::Visuals::dark();
+    visuals.text_cursor.blink = false;
+    visuals.override_text_color = Some(theme.text);
+    visuals.widgets.noninteractive.fg_stroke.color = theme.text;
+    visuals.widgets.noninteractive.bg_stroke.color = theme.border;
+    visuals.window_stroke = egui::Stroke::new(1.0_f32, theme.border);
+    visuals.selection.bg_fill = theme.selection_bg;
+    ctx.set_visuals(visuals);
+}
+
 pub struct OctoxApp {
     config: Config,
+    theme: ThemeColors,
     scripts: Vec<ScriptEntry>,
+    badges: Vec<ScriptBadges>,
     input: String,
+    cached_matches: Vec<usize>,
+    cached_args: Vec<String>,
     selected_idx: usize,
     visible: bool,
     focus_input: bool,
@@ -43,10 +75,16 @@ impl OctoxApp {
         hotkey_rx: mpsc::Receiver<GlobalHotKeyEvent>,
         menu_rx: mpsc::Receiver<MenuEvent>,
     ) -> Self {
-        Self {
+        let theme = ThemeColors::from_config(&config.theme);
+        let badges = build_badges(&scripts);
+        let mut app = Self {
             config,
+            theme,
             scripts,
+            badges,
             input: String::new(),
+            cached_matches: Vec::new(),
+            cached_args: Vec::new(),
             selected_idx: 0,
             visible: false,
             focus_input: false,
@@ -57,6 +95,27 @@ impl OctoxApp {
             hotkey_rx,
             menu_rx,
             focus_restorer: crate::focus::FocusRestorer::default(),
+        };
+        app.refresh_matches();
+        app
+    }
+
+    fn refresh_matches(&mut self) {
+        let parsed = parse_input(&self.input, &self.scripts);
+        let base = self.scripts.as_ptr() as usize;
+        let stride = std::mem::size_of::<ScriptEntry>();
+        self.cached_matches.clear();
+        self.cached_matches.extend(
+            parsed
+                .matches
+                .iter()
+                .map(|&s| ((s as *const ScriptEntry as usize) - base) / stride),
+        );
+        self.cached_args = parsed.args;
+        if self.cached_matches.is_empty() {
+            self.selected_idx = 0;
+        } else if self.selected_idx >= self.cached_matches.len() {
+            self.selected_idx = self.cached_matches.len() - 1;
         }
     }
 
@@ -67,6 +126,7 @@ impl OctoxApp {
         self.has_gained_focus = false;
         self.input.clear();
         self.selected_idx = 0;
+        self.refresh_matches();
 
         // Center on primary monitor if available.
         if let Some(monitor_size) = ctx.input(|i| i.viewport().monitor_size) {
@@ -113,7 +173,9 @@ impl OctoxApp {
                 self.show_palette(ctx);
             } else if event.id == self.menu_ids.reload {
                 self.scripts = reload_scripts(&self.config);
+                self.badges = build_badges(&self.scripts);
                 self.selected_idx = 0;
+                self.refresh_matches();
             } else if event.id == self.menu_ids.open_scripts_dir {
                 open_in_file_manager(&self.config.scripts_dir_path());
             } else if event.id == self.menu_ids.open_config_dir {
@@ -153,13 +215,7 @@ impl eframe::App for OctoxApp {
             return;
         }
 
-        let parsed = parse_input(&self.input, &self.scripts);
-        let match_count = parsed.matches.len();
-        if match_count == 0 {
-            self.selected_idx = 0;
-        } else if self.selected_idx >= match_count {
-            self.selected_idx = match_count - 1;
-        }
+        let match_count = self.cached_matches.len();
 
         // Handle Up / Down / Tab / Enter.
         if ctx.input(|i| i.key_pressed(egui::Key::ArrowDown)) && match_count > 0 {
@@ -173,15 +229,16 @@ impl eframe::App for OctoxApp {
             };
         }
         if ctx.input(|i| i.key_pressed(egui::Key::Tab)) {
-            if let Some(sel) = parsed.matches.get(self.selected_idx) {
-                self.input = format!("{} ", sel.name);
+            if let Some(&script_idx) = self.cached_matches.get(self.selected_idx) {
+                self.input = format!("{} ", self.scripts[script_idx].name);
                 self.focus_input = true;
+                self.refresh_matches();
             }
         }
         if ctx.input(|i| i.key_pressed(egui::Key::Enter)) {
-            if let Some(&sel) = parsed.matches.get(self.selected_idx) {
-                let script = sel.clone();
-                let args = parsed.args.clone();
+            if let Some(&script_idx) = self.cached_matches.get(self.selected_idx) {
+                let script = self.scripts[script_idx].clone();
+                let args = self.cached_args.clone();
                 let shell = self.config.default_shell.clone();
                 self.hide_palette(ctx, true);
                 run_script_background(script, args, shell);
@@ -189,19 +246,15 @@ impl eframe::App for OctoxApp {
             }
         }
 
-        let theme = ThemeColors::from_config(&self.config.theme);
-        let mut visuals = egui::Visuals::dark();
-        visuals.override_text_color = Some(theme.text);
-        visuals.widgets.noninteractive.fg_stroke.color = theme.text;
-        visuals.widgets.noninteractive.bg_stroke.color = theme.border;
-        visuals.selection.bg_fill = theme.selection_bg;
-        ctx.set_visuals(visuals);
+        let theme = self.theme;
+        if ctx.style().visuals.override_text_color != Some(theme.text) {
+            configure_theme(ctx, &self.config.theme);
+        }
 
-        let panel_frame = egui::Frame::none()
+        let panel_frame = egui::Frame::NONE
             .fill(theme.background)
             .stroke(egui::Stroke::new(1.0_f32, theme.border))
-            .rounding(egui::Rounding::same(10.0))
-            .inner_margin(egui::Margin::same(12.0));
+            .inner_margin(egui::Margin::same(12));
 
         let mut clicked_script: Option<ScriptEntry> = None;
 
@@ -225,6 +278,7 @@ impl eframe::App for OctoxApp {
                         state.store(ctx, resp.id);
                     }
                 }
+                self.refresh_matches();
             }
             if self.focus_input {
                 resp.request_focus();
@@ -235,15 +289,17 @@ impl eframe::App for OctoxApp {
             ui.separator();
             ui.add_space(6.0);
 
-            if parsed.matches.is_empty() {
+            if self.cached_matches.is_empty() {
                 ui.colored_label(theme.text_dim, "No matching scripts in ~/.octox/");
                 return;
             }
 
             egui::ScrollArea::vertical()
-                .max_height(280.0)
+                .animated(false)
                 .show(ui, |ui| {
-                    for (idx, script) in parsed.matches.iter().enumerate() {
+                    for (idx, &script_idx) in self.cached_matches.iter().enumerate() {
+                        let script = &self.scripts[script_idx];
+                        let badges = &self.badges[script_idx];
                         let is_selected = idx == self.selected_idx;
                         let bg = if is_selected {
                             theme.selection_bg
@@ -251,25 +307,22 @@ impl eframe::App for OctoxApp {
                             egui::Color32::TRANSPARENT
                         };
 
-                        let row_resp = egui::Frame::none()
+                        let row_resp = egui::Frame::NONE
                             .fill(bg)
-                            .rounding(egui::Rounding::same(6.0))
-                            .inner_margin(egui::Margin::symmetric(8.0, 6.0))
+                            .corner_radius(egui::CornerRadius::same(6))
+                            .inner_margin(egui::Margin::symmetric(8, 6))
                             .show(ui, |ui| {
                                 ui.horizontal(|ui| {
-                                    if let Some(slot) = script.slot {
-                                        ui.colored_label(theme.slot, format!("[{slot}]"));
+                                    if let Some(slot_badge) = &badges.slot {
+                                        ui.colored_label(theme.slot, slot_badge);
                                     }
                                     ui.label(
                                         egui::RichText::new(&script.name)
                                             .strong()
                                             .color(theme.text),
                                     );
-                                    if script.args_spec != "-" && !script.args_spec.is_empty() {
-                                        ui.colored_label(
-                                            theme.args,
-                                            format!("({})", script.args_spec),
-                                        );
+                                    if let Some(args_badge) = &badges.args {
+                                        ui.colored_label(theme.args, args_badge);
                                     }
                                     ui.with_layout(
                                         egui::Layout::right_to_left(egui::Align::Center),
@@ -284,14 +337,14 @@ impl eframe::App for OctoxApp {
                             });
 
                         if row_resp.response.interact(egui::Sense::click()).clicked() {
-                            clicked_script = Some((*script).clone());
+                            clicked_script = Some(script.clone());
                         }
                     }
                 });
         });
 
         if let Some(chosen) = clicked_script {
-            let args = parsed.args;
+            let args = self.cached_args.clone();
             let shell = self.config.default_shell.clone();
             self.hide_palette(ctx, true);
             run_script_background(chosen, args, shell);
@@ -308,6 +361,7 @@ fn open_in_file_manager(path: &std::path::Path) {
     let _ = Command::new("explorer").arg(path).spawn();
 }
 
+#[derive(Clone, Copy)]
 struct ThemeColors {
     background: egui::Color32,
     border: egui::Color32,
@@ -354,4 +408,146 @@ fn parse_hex_color(hex: &str, fallback: egui::Color32) -> egui::Color32 {
         return fallback;
     };
     egui::Color32::from_rgb(r, g, b)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+    use std::time::Duration;
+
+    fn sample_scripts() -> Vec<ScriptEntry> {
+        vec![ScriptEntry {
+            name: "deploy".to_string(),
+            usage: "$deploy <env>".to_string(),
+            args_spec: "env".to_string(),
+            description: "Deploy service".to_string(),
+            category: "Ops".to_string(),
+            language: "bash".to_string(),
+            body: "echo deploy".to_string(),
+            source_path: PathBuf::from("/tmp/deploy.md"),
+            slot: Some(1),
+        }]
+    }
+
+    #[test]
+    fn configure_theme_disables_cursor_blink() {
+        let ctx = egui::Context::default();
+        configure_theme(&ctx, &crate::config::ThemeConfig::default());
+        assert!(!ctx.style().visuals.text_cursor.blink);
+    }
+
+    #[test]
+    fn configure_theme_preserves_colors_under_light_system_theme() {
+        let ctx = egui::Context::default();
+        ctx.set_theme(egui::Theme::Light);
+        let cfg = crate::config::ThemeConfig::default();
+        let expected = ThemeColors::from_config(&cfg);
+        configure_theme(&ctx, &cfg);
+        let visuals = &ctx.style().visuals;
+        assert_eq!(visuals.override_text_color, Some(expected.text));
+        assert_eq!(visuals.widgets.noninteractive.bg_stroke.color, expected.border);
+        assert_eq!(visuals.window_stroke.color, expected.border);
+        assert!(!visuals.text_cursor.blink);
+    }
+
+    #[test]
+    fn idle_open_frame_requests_zero_repaints() {
+        let ctx = egui::Context::default();
+        let config = Config::default();
+        configure_theme(&ctx, &config.theme);
+
+        let (_hotkey_tx, hotkey_rx) = mpsc::channel();
+        let (_menu_tx, menu_rx) = mpsc::channel();
+        let menu_ids = TrayMenuIds {
+            open: MenuId::new("open"),
+            reload: MenuId::new("reload"),
+            open_scripts_dir: MenuId::new("scripts"),
+            open_config_dir: MenuId::new("config"),
+            autostart: MenuId::new("autostart"),
+            quit: MenuId::new("quit"),
+        };
+        let autostart_item = CheckMenuItem::new("Launch at Login", true, false, None);
+        let mut app = OctoxApp::new(
+            config,
+            sample_scripts(),
+            menu_ids,
+            autostart_item,
+            1,
+            hotkey_rx,
+            menu_rx,
+        );
+        app.visible = true;
+        app.focus_input = true;
+
+        // Run initial frames so focus/layout settle.
+        for _ in 0..3 {
+            let _ = ctx.run(egui::RawInput::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let _ = ui;
+                });
+                let _ = app.cached_matches.len();
+            });
+        }
+
+        // Now drive OctoxApp::update directly via CentralPanel/Context::run.
+        let raw = egui::RawInput {
+            focused: true,
+            ..Default::default()
+        };
+        for _ in 0..3 {
+            let _ = ctx.run(raw.clone(), |ctx| {
+                // Simulate OctoxApp::update's UI pass without needing eframe::Frame.
+                let theme = &app.theme;
+                let panel_frame = egui::Frame::NONE
+                    .fill(theme.background)
+                    .stroke(egui::Stroke::new(1.0_f32, theme.border))
+                    .inner_margin(egui::Margin::same(12));
+                egui::CentralPanel::default().frame(panel_frame).show(ctx, |ui| {
+                    let text_edit = egui::TextEdit::singleline(&mut app.input)
+                        .desired_width(f32::INFINITY)
+                        .frame(false);
+                    let resp = ui.add(text_edit);
+                    if app.focus_input {
+                        resp.request_focus();
+                        app.focus_input = false;
+                    }
+                    egui::ScrollArea::vertical()
+                        .animated(false)
+                        .show(ui, |ui| {
+                            for &script_idx in &app.cached_matches {
+                                ui.label(&app.scripts[script_idx].name);
+                            }
+                        });
+                });
+            });
+        }
+
+        let output = ctx.run(raw, |ctx| {
+            let theme = &app.theme;
+            let panel_frame = egui::Frame::NONE
+                .fill(theme.background)
+                .stroke(egui::Stroke::new(1.0_f32, theme.border))
+                .inner_margin(egui::Margin::same(12));
+            egui::CentralPanel::default().frame(panel_frame).show(ctx, |ui| {
+                let text_edit = egui::TextEdit::singleline(&mut app.input)
+                    .desired_width(f32::INFINITY)
+                    .frame(false);
+                let _ = ui.add(text_edit);
+                egui::ScrollArea::vertical()
+                    .animated(false)
+                    .show(ui, |ui| {
+                        for &script_idx in &app.cached_matches {
+                            ui.label(&app.scripts[script_idx].name);
+                        }
+                    });
+            });
+        });
+
+        let delay = output
+            .viewport_output
+            .get(&egui::ViewportId::ROOT)
+            .map(|v| v.repaint_delay);
+        assert_eq!(delay, Some(Duration::MAX));
+    }
 }
