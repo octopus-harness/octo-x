@@ -37,10 +37,9 @@ pub fn parse_input<'a>(input: &str, scripts: &'a [ScriptEntry]) -> ParsedInput<'
         }
     }
 
-    let query = first_tok.to_ascii_lowercase();
     let mut scored: Vec<(i32, &'a ScriptEntry)> = scripts
         .iter()
-        .filter_map(|s| score_script(s, &query).map(|score| (score, s)))
+        .filter_map(|s| score_script(s, first_tok).map(|score| (score, s)))
         .collect();
 
     scored.sort_by(|a, b| {
@@ -70,37 +69,55 @@ fn parse_args(rest: &str) -> Vec<String> {
 }
 
 fn score_script(script: &ScriptEntry, query: &str) -> Option<i32> {
-    let name = script.name.to_ascii_lowercase();
-    if name == query {
+    if script.name.eq_ignore_ascii_case(query) {
         return Some(1000);
     }
-    if name.starts_with(query) {
+    if starts_with_ascii_ci(&script.name, query) {
         return Some(500);
     }
-    if name.contains(query) {
+    if contains_ascii_ci(&script.name, query) {
         return Some(300);
     }
-    if fuzzy_subsequence(&name, query) {
+    if fuzzy_subsequence_ascii_ci(&script.name, query) {
         return Some(150);
     }
-    let desc = script.description.to_ascii_lowercase();
-    if desc.contains(query) {
+    if contains_ascii_ci(&script.description, query) {
         return Some(50);
     }
-    let cat = script.category.to_ascii_lowercase();
-    if cat.contains(query) {
+    if contains_ascii_ci(&script.category, query) {
         return Some(25);
     }
     None
 }
 
-fn fuzzy_subsequence(haystack: &str, needle: &str) -> bool {
-    let mut needle_chars = needle.chars();
+#[inline]
+fn starts_with_ascii_ci(haystack: &str, needle: &str) -> bool {
+    haystack
+        .get(..needle.len())
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case(needle))
+}
+
+#[inline]
+fn contains_ascii_ci(haystack: &str, needle: &str) -> bool {
+    if needle.is_empty() {
+        return true;
+    }
+    if needle.len() > haystack.len() {
+        return false;
+    }
+    haystack
+        .as_bytes()
+        .windows(needle.len())
+        .any(|w| w.eq_ignore_ascii_case(needle.as_bytes()))
+}
+
+fn fuzzy_subsequence_ascii_ci(haystack: &str, needle: &str) -> bool {
+    let mut needle_chars = needle.chars().map(|c| c.to_ascii_lowercase());
     let mut current = match needle_chars.next() {
         Some(c) => c,
         None => return true,
     };
-    for h in haystack.chars() {
+    for h in haystack.chars().map(|c| c.to_ascii_lowercase()) {
         if h == current {
             match needle_chars.next() {
                 Some(c) => current = c,

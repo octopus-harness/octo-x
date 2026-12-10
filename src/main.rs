@@ -83,6 +83,11 @@ fn main() -> eframe::Result<()> {
             .with_visible(false)
             .with_resizable(false),
         event_loop_builder,
+        vsync: false,
+        multisampling: 0,
+        depth_buffer: 0,
+        stencil_buffer: 0,
+        persist_window: false,
         ..Default::default()
     };
 
@@ -90,14 +95,17 @@ fn main() -> eframe::Result<()> {
         "octox",
         native_options,
         Box::new(move |cc| {
+            app::configure_theme(&cc.egui_ctx, &config.theme);
             cc.egui_ctx
                 .send_viewport_cmd(egui::ViewportCommand::Visible(false));
 
             let (hotkey_tx, hotkey_rx) = mpsc::channel();
             let hotkey_ctx = cc.egui_ctx.clone();
-            GlobalHotKeyEvent::set_event_handler(Some(move |event| {
-                let _ = hotkey_tx.send(event);
-                hotkey_ctx.request_repaint();
+            GlobalHotKeyEvent::set_event_handler(Some(move |event: GlobalHotKeyEvent| {
+                if event.state == global_hotkey::HotKeyState::Pressed {
+                    let _ = hotkey_tx.send(event);
+                    hotkey_ctx.request_repaint();
+                }
             }));
 
             let (menu_tx, menu_rx) = mpsc::channel();
